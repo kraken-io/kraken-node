@@ -1,6 +1,6 @@
 # Node.js module for Kraken.io API
 
-[![Build Status](https://app.travis-ci.com/kraken-io/kraken-node.svg?branch=master)](https://app.travis-ci.com/kraken-io/kraken-node)
+[![Node.js CI](https://github.com/kraken-io/kraken-node/actions/workflows/node.js.yml/badge.svg?branch=master)](https://github.com/kraken-io/kraken-node/actions/workflows/node.js.yml)
 
 With this Node module you can plug into the power and speed of [Kraken.io](http://kraken.io/) Image Optimizer.
 
