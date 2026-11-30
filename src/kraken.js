@@ -31,12 +31,12 @@ function convertError(err) {
 
     // In some cases err.response can be empty (network errors and etc.)
     if (res) {
-        // Got data from server response
-        if (res.data) {
+        // Got JSON data from server response
+        if (res.data && typeof res.data === 'object') {
             return new KrakenResponse(res.data) // Standard Kraken error
         }
 
-        // Server response without data or it can't be processed by axios
+        // Server response without JSON data (empty body, HTML error page and etc.)
         return new KrakenResponse({
             success: false,
             error: err.toString(),
@@ -65,14 +65,12 @@ function axiosPost(url, data, axiosOpts, cb) {
         .catch(convertError) // Errors processing
 
     if (cb) {
-        // Callback processing
-        result
-            .then(function (status) {
-                cb(null, status)
-            }) // Result to callback
-            .catch(function (err) {
-                cb(err, null)
-            }) // Error to callback
+        // Callback processing. `result` never rejects: errors are converted
+        // to a KrakenResponse above. Calling `cb` once also means an error
+        // thrown inside `cb` is not passed back to `cb` a second time.
+        result.then(function (status) {
+            cb(null, status)
+        }) // Result to callback
     }
     return result
 }
@@ -91,7 +89,7 @@ class Kraken {
      * @memberof Kraken
      */
     constructor(keyOrAuth, secret = null) {
-        if(!keyOrAuth) throw new Error('Please provide an API key');
+        if (!keyOrAuth) throw new Error('Please provide an API key')
 
         if (keyOrAuth instanceof KrakenAuth) {
             this.auth = keyOrAuth
@@ -102,9 +100,8 @@ class Kraken {
             typeof secret === 'string'
         ) {
             this.auth = new KrakenAuth(keyOrAuth, secret)
-        }
-        else {
-            throw new Error('Please provide an API key and secret');
+        } else {
+            throw new Error('Please provide an API key and secret')
         }
         this.api = new KrakenApiList()
     }
@@ -120,13 +117,18 @@ class Kraken {
         try {
             var data = new KrakenUploadData(this, options) // Processing options
         } catch (err) {
-            return Promise.reject(
-                new KrakenResponse({
-                    success: false,
-                    error: err.toString(),
-                    originalError: err
-                })
-            )
+            const res = new KrakenResponse({
+                success: false,
+                error: err.toString(),
+                originalError: err
+            })
+            if (cb) {
+                // Report to the callback instead of leaving a rejected
+                // promise that nobody handles
+                cb(res, null)
+                return res
+            }
+            return Promise.reject(res)
         }
         const axiosOpts = new AxiosOptions(Kraken.default.axios, {
             // Processing axios options
