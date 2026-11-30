@@ -39,3 +39,9 @@ jobs:
       - run: npm ci
       - run: npm run build --if-present
       - run: npm test
+        if: matrix.node-version != '12.x'
+      # The V8 version in Node.js 12 reports the end of async functions as
+      # uncovered, so the 100% coverage check is skipped there
+      - name: Run tests without the coverage check
+        if: matrix.node-version == '12.x'
+        run: npm test -- --coverage=false

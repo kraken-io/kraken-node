@@ -1,7 +1,6 @@
 // NodeJS libs
 const fs = require('fs')
 const path = require('path')
-const { Stream } = require('stream')
 const crypto = require('crypto')
 
 // External libs
@@ -13,6 +12,22 @@ const KrakenApiData = require('./KrakenApiData')
 // Constants and settings
 const nameLen = 20
 const readOptions = { flags: 'r' }
+
+// Check that a value looks like a readable stream
+function isStream(value) {
+    return (
+        value !== null &&
+        typeof value === 'object' &&
+        typeof value.pipe === 'function'
+    )
+}
+
+// Open a file for reading. createReadStream is async, so the access
+// check has to be sync to report a wrong path right away.
+function openFile(filePath) {
+    fs.accessSync(filePath, fs.constants.R_OK)
+    return fs.createReadStream(filePath, readOptions)
+}
 
 /**
  * KrakenUploadData processing a data for uploading.
@@ -57,21 +72,24 @@ class KrakenUploadData extends FormData {
 
         // Prepare variables
         const file = options.file
-        let fileData = file // Set default data as file prop (Buffer, Stream or whatever)
+        const isPath = typeof file === 'string' || file instanceof String
+        let fileData
         let opt = {}
 
-        // Processing various types of data
-        if (typeof file === 'string' || file instanceof String) {
-            // createReadStream is async - file access check is required to be sync
-            fs.accessSync(file, fs.constants.R_OK)
-            fileData = fs.createReadStream(file, readOptions)
-            opt.filename = path.basename(file) // Set the filename for form data
-        } else if (file instanceof Object) {
+        // Processing various types of data.
+        // Buffer and stream checks must not rely on `instanceof Object`:
+        // a Buffer is an Object too, and `instanceof` fails across realms.
+        if (isPath) {
+            fileData = openFile(String(file))
+            opt.filename = path.basename(String(file)) // Set the filename for form data
+        } else if (Buffer.isBuffer(file) || isStream(file)) {
+            fileData = file
+        } else if (file && typeof file === 'object') {
             // TODO: In case of breaking changes - update
             // this block and method's options format to flat version
-            if (typeof file.path === 'string' || file instanceof String) {
-                fs.accessSync(file.path, fs.constants.R_OK)
-                fileData = fs.createReadStream(file.path, readOptions)
+            if (typeof file.path === 'string') {
+                fileData = openFile(file.path)
+                opt.filename = path.basename(file.path)
             } else if (file.value) {
                 fileData = file.value
             } else {
@@ -79,18 +97,23 @@ class KrakenUploadData extends FormData {
                     'Not found required option `file.path` or `file.value`'
                 )
             }
-            opt = file.options || {}
+            opt = Object.assign(opt, file.options) // Do not mutate user options
+        } else {
+            throw new Error('Not found required option `file`')
         }
 
-        // Set length parameter for formData options
-        // in case if length property is present
-        if (typeof file.length === 'number') {
+        // Set length parameter for formData options in case if length
+        // property is present. For a path, `length` is the length of the
+        // path string, not the file size, so it must not be used.
+        if (!isPath && typeof file.length === 'number') {
             opt.knownLength = file.length
         }
 
         // Generate random filename in case if it missing
         opt.filename =
-            file.filename || crypto.randomBytes(nameLen).toString('hex')
+            file.filename ||
+            opt.filename ||
+            crypto.randomBytes(nameLen).toString('hex')
 
         // Add file data and file options to form
         this.append('file', fileData, opt)

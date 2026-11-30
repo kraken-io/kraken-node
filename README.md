@@ -16,6 +16,7 @@ With this Node module you can plug into the power and speed of [Kraken.io](http:
         -   [Callback URL](#callback-url)
     -   [Promises](#promises)
     -   [Async/Await](#asyncawait)
+    -   [Error Handling](#error-handling)
     -   [Authentication](#authentication)
     -   [Usage - Image URL](#usage---image-url)
     -   [Usage - Image Upload](#usage---image-upload)
@@ -38,7 +39,8 @@ With this Node module you can plug into the power and speed of [Kraken.io](http:
 
 ## Requirements
 
--   Minimum NodeJS version: `12.20.0`
+-   Node.js `12.20.0` or later
+-   Tested on Node.js 12, 14, 16, 18, 20, 22, 24 and 26
 
 ## Dependencies
 
@@ -174,6 +176,24 @@ async function exampleAsynFunction() {
 exampleAsynFunction()
 ```
 
+## Error Handling
+
+Errors returned by the Kraken API (for example a wrong API key) and network errors do not reject the promise. The promise resolves with a response where `success` is `false`, so always check `success`:
+
+```javascript
+kraken.userStatus().then((status) => {
+    if (status.success) {
+        console.log('Kraken user status:', status)
+    } else {
+        console.error('Kraken error:', status.message || status.error)
+    }
+})
+```
+
+With a callback, the response comes as the second argument in the same way. The first argument (`err`) is only set when the request could not be made, for example when an upload file does not exist.
+
+The promise is rejected only when the request could not be made and no callback was given.
+
 ## Authentication
 
 The first step is to authenticate to Kraken API by providing your unique API Key and API Secret while creating a new Kraken instance:
@@ -253,7 +273,7 @@ If you want to upload your images directly to Kraken API use the `kraken.upload(
 `file` parameter have next options:
 
 -   `String` - if file parameter is a string type, then it will be interpreted as a path to file and will be loaded using `fs.createReadStream()` function
--   `Stream` | `Buffer` | `String` - file content, will be generated random filename
+-   `Stream` | `Buffer` - file content, will be generated random filename
 -   `Object` with next properties:
     -   _mandatory_ `path` or `value` - if `path` is present, `value` is ignored
     -   `path` - path to file, will be loaded using `fs.createReadStream()` function
@@ -389,8 +409,8 @@ Object as file options with buffer as value:
 var opts = {
     file: {
         value: fs.readFileSync('file.jpg'),
-        fileName: 'new_file_name.jpg'
-    }
+        filename: 'new_file_name.jpg'
+    },
     wait: true
 }
 
