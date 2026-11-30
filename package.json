@@ -8,6 +8,9 @@
     "description": "Plug into the power and speed of Kraken.io Image Optimizer",
     "homepage": "https://github.com/kraken-io/kraken-node",
     "main": "./src/kraken",
+    "files": [
+        "src"
+    ],
     "repository": {
         "type": "git",
         "url": "https://github.com/kraken-io/kraken-node.git"

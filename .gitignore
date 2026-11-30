@@ -15,3 +15,7 @@ results
 
 npm-debug.log
 coverage
+
+# Local environment with API keys
+.env
+.env.*
